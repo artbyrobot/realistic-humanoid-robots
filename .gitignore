@@ -1,0 +1,13 @@
+# CMake and compiler outputs
+/build/
+/cmake-build-*/
+*.o
+*.obj
+*.exe
+*.out
+
+# Editor and operating-system noise
+.DS_Store
+Thumbs.db
+*.swp
+*~
