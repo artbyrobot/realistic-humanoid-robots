@@ -1,0 +1,97 @@
+So today I revolutionized my coding workflow with chatgpt. It started with it writing i++; and I hate seeing that. I asked it if it could store a permanent memory that instead of i++; it is to always code with i = i + 1; It said yes it can do that and I saw its little indicator that shows when its storing a permanent memory. What's great about these permanent memories is that they persist across conversations for months or even years to come. They never get overwritten when context gets flushed. I guess it goes onto its server side agent.md or w/e. So it is persistent. Then I did this for a few other pet peeves. It accepted these too. Then it occurred to me, what if I make a permanent rule for my whole coding style workflow? So I tried it and it worked! This was the prompt that changed everything:
+
+
+------------------------------------------------------------------------
+I want to implement a permanent coding assistance memory with you now. yesterday I had said to never do i++; but instead do i = i + 1; and you said you can permanently add that to your memory and you did. that was great. I want to do a similar thing for this next idea of a permanent thing I have for you to store. So basically if we are doing coding and we are trying to do anything, one simple step, i want to keep my normal formatting that you can remember. it looks like this: doSomething = true;
+oneHigherLevelThingWeAreDoingWaitingForUsToDoSomething = true;
+
+
+
+if (doSomething == true)
+{
+doSomething = false;
+
+thing we do is done
+
+thingWasDoneSuccessfully = true or false is set
+
+
+doSomethingCompleted = true;
+}
+
+
+
+
+
+
+
+if (oneHigherLevelThingWeAreDoingWaitingForUsToDoSomething == true && doSomethingCompleted == true)
+{
+oneHigherLevelThingWeAreDoingWaitingForUsToDoSomething = false;
+
+doSomethingCompleted = false;
+
+
+if (thingWasDoneSuccessfully == true)
+{
+doSomethingElse = true;
+oneHigherLevelThingWeAreDoingWaitingForUsToDoSomethingElse = true;
+}
+
+if (thingWasDoneSuccessfully == false)
+{
+error handling output and reset to some safe starting point where things are taken from the top in a retry
+}
+}
+
+
+
+
+
+
+
+if (doSomethingElse == true)
+{
+doSomethingElse = false;
+
+
+} --- and the doSomeThingElse section is just like the doSomething section and repeats the same pattern with the something was completed flag and the waiting block etc. We do this over and over for our whole code so I wondered if you could remember this pattern and provide us when I say what's next with a whole writeup with this patter for me. and of course doSomething will be a long variable name saying what is being done as will the waiting flag and completion flags be long variable names explaining what's being done. I wondered if you could store this in permanent memory like our always have all varialbes be globals rule and our i++; never do but i = i + 1; is my preferrred rule we made. can something like this go into your memory?
+-----------------------------------------------------------------------
+
+
+
+
+It then said memory updated and replied with this:
+
+
+--------------------------------------------------------------------------
+
+Absolutely. I've saved this as a permanent coding preference, alongside your global-variable and i = i + 1; rules.
+
+The important thing I've captured is that your state-machine structure is the architecture, not merely a formatting preference.
+
+Going forward, when you ask me what's next, I'll:
+
+1. Identify the next single operation.
+
+2. Give it a descriptive, long-named global boolean trigger.
+
+3. Show its operation block, resetting its trigger immediately.
+
+4. Set its success/failure result and completion flags.
+
+5. Show the separate parent waiting block.
+
+6. On success, trigger the next operation and its waiting flag.
+
+7. On failure, provide error output and return to a safe retry point.
+
+8. Repeat this pattern throughout the sequence.
+
+I won't compress this into functions, combine stages, or replace your explicit state machine with a different programming style.
+
+Your code should look like your code.
+
+-------------------------------------------------------------------------
+
+So anyways, after this went through, and after a little bit of tweaking, he started one shotting my code which is majority dominated by this repetitive structure over and over doing all the things. It got to the point where I wasn't even typing anymore just reading and auditing with very few minor tweaks most of the time. Now this doesn't cover all coding situations but it will handle the majority of them. It's going to be a huge time saver and speed me up by a lot. Note: I'm just using free chatgpt as my coding assistant, no agents, no monthly subscriptions etc. I still want to be involved with the design and implementation heavily, not automating away my portion and losing my skills as a result. I also don't want to end up with LLM slop code as a result. I want total control over quality and performance without getting too far removed through over automation of coding. My code has to be super easy to read and maintain and super high quality. So I can ensure this by staying part of the process intimately like this.
