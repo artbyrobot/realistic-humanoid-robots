@@ -4,7 +4,7 @@
 instructions:
 
 run .exe and it will do a simulated ESC commutation and we will be able to separately
-build this code using a .bat file to build this code using Keil® PK51 Developer’s Kit's
+build this code using a .bat file to build this code using KeilÂ® PK51 Developerâ€™s Kit's
 linker, assembler and hex converter which turns our code into a .hex file ready for
 flashing onto BlHeliS MCUs or w/e...  - this way we can test and write our code on
 windows but make the MCU version build separately with that .bat helping
