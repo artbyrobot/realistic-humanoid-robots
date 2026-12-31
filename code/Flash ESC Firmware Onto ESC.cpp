@@ -87,6 +87,7 @@ ifstream hexFile;
 long hexFileSizeInBytes = 0;
 const int hexFilePacketSize = 32;
 char hexFilePacket[32];
+string hexFilePacketString;
 int numberOfBytesReadFromHexFile = 0;
 long totalNumberOfHexFileBytesRead = 0;
 bool readingHexFilePacketSuccessful = false;
@@ -157,9 +158,12 @@ bool readingArduinoPacketReceivedResponseWaitingToSeeIfArduinoResponseContainsNe
 bool readingArduinoPacketReceivedResponseWaitingForGrabbingArduinoMessageUpToNewlineCharacter = false;
 bool arduinoIsReadyForNextPacketChunkOfHex = false;
 bool verificationResponseCheckCompleted = false;
-
-
-
+bool checkingRemainingArduinoResponseForAnotherNewline = false;
+int failuresToConfirmReceiptOfHexPacketCount = 0;
+int failuresToFindUsbResponse = 0;
+int hexFilePaddingPosition = 0;
+int numberOfBytesToSendToArduinoInHexPacket = 0;
+int readyForHexRetryCounter = 0;
 
 
 
@@ -546,6 +550,9 @@ int main()
             readArduinoResponseConfirmingHeIsReady = false;
             
             
+            cout << "reading in arduino response to see if he's ready\n";
+            
+            
             checkHowManyBytesArduinoHasWaitingInComPort = true;
             
             readingArduinoResponseConfirmingHeIsReadyWaitingForCheckingHowManyBytesArduinoHasWaitingInComPort = true;                                           
@@ -560,6 +567,9 @@ int main()
         if (checkHowManyBytesArduinoHasWaitingInComPort == true)
         {
             checkHowManyBytesArduinoHasWaitingInComPort = false;
+            
+            
+            cout << "seeing how many bytes arduino has waiting in com port\n";
             
             
             arduinoComPortErrors = 0;
@@ -589,8 +599,14 @@ int main()
                 numberOfBytesWaitingInArduinoReceiveBuffer = arduinoComPortStatus.cbInQue;
                 
                 
+                cout << "numberOfBytesWaitingInArduinoReceiveBuffer: " << numberOfBytesWaitingInArduinoReceiveBuffer << endl;
+                
+                
                 if (numberOfBytesWaitingInArduinoReceiveBuffer > 0)
                 {
+                    cout << "there are some bytes in com port\n";
+                    
+                    
                     readInTheArduinoResponseBytes = true;
                     
                     readingArduinoResponseConfirmingHeIsReadyWaitingForReadingInTheResponseBytes = true;                                           
@@ -598,6 +614,9 @@ int main()
                 
                 if (numberOfBytesWaitingInArduinoReceiveBuffer <= 0)
                 {
+                    cout << "no bytes found in com port on this read...\n";
+                    
+                    
                     arduinoIsReadyForHex = false;
                     
                     seeingIfArduinoIsReadyCompleted = true;                                           
@@ -635,16 +654,31 @@ int main()
             readInTheArduinoResponseBytes = false;
             
             
+            cout << "reading in the arduino response bytes\n";
+            
+            
+            
             numberOfBytesActuallyReceivedFromArduino = 0;
             
             numberOfBytesWeHaveRoomForInReceiveBuffer = sizeOfReceiveBuffer - receivedArduinoResponsePosition - 1;
+            
+            
+            
+            cout << "sizeOfReceiveBuffer: " << sizeOfReceiveBuffer << endl;
+            cout << "receivedArduinoResponsePosition: " << receivedArduinoResponsePosition << endl;
+            cout << "numberOfBytesWeHaveRoomForInReceiveBuffer: " << numberOfBytesWeHaveRoomForInReceiveBuffer << endl;
+            
+            
             
             
             weHaveRoomForBytes = true;
             
             if (numberOfBytesWeHaveRoomForInReceiveBuffer <= 0)
             {
-                weHaveRoomForBytes = false;                                              
+                weHaveRoomForBytes = false; 
+                
+                cout << "we do not have room for more bytes in our receive buffer\n";
+                cout << " - so skipping reading in the extra bytes for now\n";                                             
             }
             
             
@@ -652,11 +686,18 @@ int main()
             {
                 if (numberOfBytesWaitingInArduinoReceiveBuffer < numberOfBytesWeHaveRoomForInReceiveBuffer)
                 {
+                    cout << "the number of bytes in areduino recieve buffer was less than the number\n";
+                    cout << "of bytes we have room for so reading in the receive buffer into response array\n";
+                    
                     readingArduinoResponseSuccessful = ReadFile(arduinoComPortHandle, receivedArduinoResponse + receivedArduinoResponsePosition, numberOfBytesWaitingInArduinoReceiveBuffer, &numberOfBytesActuallyReceivedFromArduino, NULL);
                 }
                 
                 if (numberOfBytesWaitingInArduinoReceiveBuffer >= numberOfBytesWeHaveRoomForInReceiveBuffer)
                 {
+                    cout << "the number of bytes in arduino receive buffer was more than the number\n";
+                    cout << "of bytes we have room for - so reading in just some of them for now - up to\n";
+                    cout << "the limit of space we have room for - in other words a partial read\n";
+                    
                     readingArduinoResponseSuccessful = ReadFile(arduinoComPortHandle, receivedArduinoResponse + receivedArduinoResponsePosition, numberOfBytesWeHaveRoomForInReceiveBuffer, &numberOfBytesActuallyReceivedFromArduino, NULL);
                 }                       
             }
@@ -668,6 +709,8 @@ int main()
                 cout << "so we are setting response position to zero which will overwrite all that we have recieved\n";
                 cout << "over USB so far - considering it rubbish as we just can't deal with all of it and need to find\n";
                 cout << "a valid response that does contain that end line character\n";
+                
+                
                 
                 receivedArduinoResponsePosition = 0;                   
             }
@@ -692,10 +735,25 @@ int main()
             
             if (readingArduinoResponseSuccessful == true)
             {
+                cout << "reading in arduino response was successful\n";
+                
                 receivedArduinoResponsePosition = receivedArduinoResponsePosition + numberOfBytesActuallyReceivedFromArduino;
                 
+                cout << "updated arduino response position: " << receivedArduinoResponsePosition << endl;
+                
+                
+                
                 receivedArduinoResponse[receivedArduinoResponsePosition] = '\0';
-            
+                
+                
+                if (readyForHexRetryCounter >= 3)
+                {
+                    cout << "RAW ARDUINO RESPONSE BUFFER AFTER THIRD RETRY:\n";
+                    cout << receivedArduinoResponse << endl;
+                    //system("Pause");
+                }
+                
+
                 cout << "Received Arduino response so far: " << receivedArduinoResponse << endl;
                 
                 
@@ -732,6 +790,10 @@ int main()
             seeIfArduinoResponseContainsNewline = false;
             
             
+            cout << "seeing if arduino response contains a new line\n";
+            
+            
+            
             arduinoResponseContainsNewline = false;
             
             countNum = 0;
@@ -742,10 +804,13 @@ int main()
                 {
                     arduinoResponseContainsNewline = true;
                     
-                    if (positionOfFirstNewlineInArduinoResponse == 0)
-                    {
-                        positionOfFirstNewlineInArduinoResponse = countNum;
-                    }
+                    positionOfFirstNewlineInArduinoResponse = countNum;
+                    
+                    countNum = receivedArduinoResponsePosition;
+                    
+                    cout << "the arduino response did in fact contain a new line\n";
+                    cout << "the position of the new line in the response was: positionOfFirstNewlineInArduinoResponse: " << positionOfFirstNewlineInArduinoResponse << endl;
+                    
                 }
             
                 countNum = countNum + 1;
@@ -771,9 +836,6 @@ int main()
             
             if (arduinoResponseContainsNewline == true)
             {
-                cout << "Complete Arduino message received: " << receivedArduinoResponse << endl;
-                
-                
                 grabArduinoMessageFromResponseUpToNewlineCharacter = true;
                 
                 readingArduinoResponseConfirmingHeIsReadyForHexWaitingForGrabbingArduinoMessageUpToNewlineCharacter = true;
@@ -781,7 +843,8 @@ int main()
             
             if (arduinoResponseContainsNewline == false)
             {
-                cout << "Arduino message is incomplete. Waiting for more bytes.\n";
+                cout << "Arduino message is incomplete. we say this because it did not contain a newline character\n";
+                cout << "Waiting for more bytes.\n";
                 
                 checkHowManyBytesArduinoHasWaitingInComPort = true;
             
@@ -800,6 +863,10 @@ int main()
             grabArduinoMessageFromResponseUpToNewlineCharacter = false;
             
             
+            cout << "grabbing arduino message from response up to newline character\n";
+            
+            
+            
             completedArduinoMessageLength = positionOfFirstNewlineInArduinoResponse + 1;
 
             countNum = 0;
@@ -811,14 +878,35 @@ int main()
                 countNum = countNum + 1;
             }
             
-            completedArduinoMessageString = completedArduinoMessage;
             
             completedArduinoMessage[completedArduinoMessageLength] = '\0';
+            
+            
+            
+            completedArduinoMessageString = completedArduinoMessage;
+            
+            cout << "arduino message contained in response up to newline: " << completedArduinoMessageString << endl;
+            
+            
+            
+            
+            
+            
+            //cout << "now shifting what remains of arduino response beyond this first line\n";
+            //cout << "we just pulled out of it over to left such that next line of the response\n";
+            //cout << "is ready to be handled next time we swing through this code - to ensure we handle\n";
+            //cout << "that next line of the response shortly\n";
+            
+            cout << "response before shifting it over to remove first portion up to newline was: \n\n";
+            cout << receivedArduinoResponse << endl;
             
             
             positionAfterFirstNewlineInArduinoResponse = positionOfFirstNewlineInArduinoResponse + 1;
             
             remainingArduinoResponseLength = receivedArduinoResponsePosition - positionAfterFirstNewlineInArduinoResponse;
+            
+            //cout << "remainingArduinoResponseLength: " << remainingArduinoResponseLength << endl;
+            
             
             countNum = 0;
             
@@ -832,7 +920,12 @@ int main()
             receivedArduinoResponsePosition = remainingArduinoResponseLength;
             
             receivedArduinoResponse[receivedArduinoResponsePosition] = '\0';
-             
+            
+            
+            cout << "and response post shifting it over to left to remove the portion we snatched out of it: \n\n";
+            cout << receivedArduinoResponse << endl << endl << endl;
+            
+            
             
             
             grabbingArduinoResponseUpToNewlineCharacterCompleted = true;                                                       
@@ -853,11 +946,13 @@ int main()
             
             arduinoIsReadyForHex = false;
             
-            if (completedArduinoMessage == "READY\n")
+            if (completedArduinoMessageString == "READY\n")
             {
                 arduinoIsReadyForHex = true;
                 
                 cout << "Arduino confirmed that it is ready to receive HEX firmware.\n";
+                cout << "and we know this because the response contained in the portion of response\n";
+                cout << "array up to newline was the ready in all caps we were looking to find\n";
             }
             
             
@@ -887,18 +982,46 @@ int main()
             
             if (arduinoIsReadyForHex == false)
             {
-                Sleep (500);   
+                if (remainingArduinoResponseLength > 0)
+                {
+                    cout << "remaining arduino response length was still greater than zero which means\n";
+                    cout << "there is more to the arduino response we received from the response buffer\n";
+                    cout << "the usb service gave us - so inspecting next line of it for a ready response\n";
+                    //system("Pause");
+                    cout << endl << endl << endl << endl << endl;
+                    
+                    seeIfArduinoResponseContainsNewline = true;
+                
+                    readingArduinoResponseConfirmingHeIsReadyForHexWaitingToSeeIfArduinoResponseContainsNewline = true;
+                    
+                    askingArduinoIfHeIsReadyForHexWaitingForHisResponseConfirmingHeIsReady = true;
+                }
+                
+                if (remainingArduinoResponseLength <= 0)
+                {
+                    cout << "because remaining arduino response length is still 0 - IE we've read\n";
+                    cout << "every line of arduino response and still not found the desired all caps -\n";
+                    cout << "READY - that we were seeking, proceeding to send out ready for hex question\n";
+                    cout << "again to arduino since he did not indicate he's ready yet\n";
+                    
+                    
+                    readyForHexRetryCounter = readyForHexRetryCounter + 1;
+                    
+                    Sleep (500);   
                 
                 
-                textToSendArduino = "Ready for Hex?\n";
-                
-                sendTextMessageToArduino = true;
-                
-                askingArduinoIfHeIsReadyForHexWaitingForSendingTextMessageToArduino = true;                       
+                    textToSendArduino = "Ready for Hex?\n";
+                    
+                    sendTextMessageToArduino = true;
+                    
+                    askingArduinoIfHeIsReadyForHexWaitingForSendingTextMessageToArduino = true;                               
+                }                   
             }
             
             if (arduinoIsReadyForHex == true)
             {
+                cout << "arduino responded that he was in fact ready for hex!\n";
+                
                 sendHexFileToArduino = true;
                 
                 flashingEscFirmwareOntoEscWaitingForSendingHexFileToArduino = true;                         
@@ -914,6 +1037,9 @@ int main()
         if (sendHexFileToArduino == true)
         {
             sendHexFileToArduino = false;
+            
+            
+            cout << "since arduino did indicate he's ready for hex, proceeding to try to send him some of hex file\n";
             
             
             
@@ -935,6 +1061,8 @@ int main()
             
             totalNumberOfHexFileBytesRead = 0;
             
+            
+            hexFile.clear();
             
             hexFile.open(hexFileLocationString.c_str(), ios::in | ios::binary);
 
@@ -1059,6 +1187,9 @@ int main()
             readHexFilePacket = false;
             
             
+            cout << "reading in hex file packet\n";
+            
+            
             numberOfBytesReadFromHexFile = 0;
 
             hexFile.read(hexFilePacket, hexFilePacketSize);
@@ -1066,11 +1197,26 @@ int main()
             numberOfBytesReadFromHexFile = hexFile.gcount();
             
             
+            
+            
             if (hexFile.eof() == true || numberOfBytesReadFromHexFile == 0)
             {
                 lastHexFilePacket = true;
             }
             
+            
+            if (lastHexFilePacket == true && numberOfBytesReadFromHexFile > 0)
+            {
+                hexFilePaddingPosition = numberOfBytesReadFromHexFile;
+            
+                while (hexFilePaddingPosition < 32)
+                {
+                    hexFilePacket[hexFilePaddingPosition] = '0';
+                    hexFilePaddingPosition = hexFilePaddingPosition + 1;
+                }
+            }
+            
+
             
             readingHexFilePacketSuccessful = true;
             
@@ -1158,9 +1304,22 @@ int main()
             writeTheHexPacketFileIntoComPort = false;
             
             
-            numberOfBytesSentToArduinoInHexPacket = 0;
+            cout << "writing the hex file packet to com port\n";
+            
+            
+            
+            numberOfBytesToSendToArduinoInHexPacket = numberOfBytesReadFromHexFile;
 
-            sendingHexFilePacketToArduinoSuccessful = WriteFile(arduinoComPortHandle, hexFilePacket, numberOfBytesReadFromHexFile, &numberOfBytesSentToArduinoInHexPacket, NULL);                                     
+            if (lastHexFilePacket == true && numberOfBytesReadFromHexFile > 0)
+            {
+                numberOfBytesToSendToArduinoInHexPacket = 32;
+            }
+            
+            
+
+            numberOfBytesSentToArduinoInHexPacket = 0;
+            
+            sendingHexFilePacketToArduinoSuccessful = WriteFile(arduinoComPortHandle, hexFilePacket, numberOfBytesToSendToArduinoInHexPacket, &numberOfBytesSentToArduinoInHexPacket, NULL);                         
             
             
             
@@ -1180,18 +1339,24 @@ int main()
             writingHexFileToComPortCompleted = false;
             
             
-            if (sendingHexFilePacketToArduinoSuccessful == true && numberOfBytesSentToArduinoInHexPacket == numberOfBytesReadFromHexFile)
+            if (sendingHexFilePacketToArduinoSuccessful == true && numberOfBytesSentToArduinoInHexPacket == numberOfBytesToSendToArduinoInHexPacket)
             {
                 cout << "Successfully sent HEX packet to Arduino.\n";
                 cout << "Bytes sent: " << numberOfBytesSentToArduinoInHexPacket << endl;
+                cout << "hexFilePacket: " << hexFilePacket << endl;
+                
+                //system("Pause");
+                cout << endl << endl;
+                
                 
                 
                 grabVerificationResponseFromArduinoThatPacketWasReceived = true;
                 
                 flashingEscFirmwareWaitingForVerificationReponseFromArduinoThatPackageWasRecieved = true;
             }
-        
-            if (sendingHexFilePacketToArduinoSuccessful == false|| numberOfBytesSentToArduinoInHexPacket != numberOfBytesReadFromHexFile)
+            
+            
+            if (sendingHexFilePacketToArduinoSuccessful == false || numberOfBytesSentToArduinoInHexPacket != numberOfBytesToSendToArduinoInHexPacket)
             {
                 cout << "Failed to send the HEX packet.\n";
                 
@@ -1231,6 +1396,9 @@ int main()
             grabVerificationResponseFromArduinoThatPacketWasReceived = false;
             
             
+            cout << "grabbing verification response from arduino that hex chunk packet was received\n";
+            
+            
             checkHowManyBytesArduinoHasWaitingInComPort = true;
             
             readingArduinoPacketReceivedResponseWaitingForCheckingHowManyBytesArduinoHasWaitingInComPort = true;                                                               
@@ -1253,9 +1421,15 @@ int main()
             {
                 numberOfBytesWaitingInArduinoReceiveBuffer = arduinoComPortStatus.cbInQue;
                 
+                cout << "numberOfBytesWaitingInArduinoReceiveBuffer: " << numberOfBytesWaitingInArduinoReceiveBuffer << endl;
+                
                 
                 if (numberOfBytesWaitingInArduinoReceiveBuffer > 0)
                 {
+                    failuresToFindUsbResponse = 0;
+                    
+                    cout << "there were more than zero bytes waiting in com port\n";
+                    
                     readInTheArduinoResponseBytes = true;
                     
                     readingArduinoPacketReceivedResponseWaitingForReadingInTheResponseBytes = true;                                           
@@ -1263,9 +1437,50 @@ int main()
                 
                 if (numberOfBytesWaitingInArduinoReceiveBuffer <= 0)
                 {
-                    checkHowManyBytesArduinoHasWaitingInComPort = true;
-            
-                    readingArduinoPacketReceivedResponseWaitingForCheckingHowManyBytesArduinoHasWaitingInComPort = true;                                            
+                    failuresToFindUsbResponse = failuresToFindUsbResponse + 1; 
+                    
+                    
+                    if (failuresToFindUsbResponse < 50)
+                    {
+                        cout << "no response from arduino was found so far - checking com port again for one\n";
+                        cout << "failuresToFindUsbResponse: " << failuresToFindUsbResponse << endl;
+                        
+                        //system("Pause");
+                        
+                        
+                        Sleep(100);
+                        
+                        
+                        checkHowManyBytesArduinoHasWaitingInComPort = true;
+                
+                        readingArduinoPacketReceivedResponseWaitingForCheckingHowManyBytesArduinoHasWaitingInComPort = true;                                         
+                    }
+                    
+                    if (failuresToFindUsbResponse >= 50)
+                    {
+                        failuresToFindUsbResponse = 0;
+                        
+                        hexFile.close();
+                        
+                        
+                        cout << "we have failed to read a arduino response claiming he's received our hex\n";
+                        cout << "packet for 50 pulses now - giving up and going back to asking if he's\n";
+                        cout << "ready for hex\n";
+                        
+                        
+                        flashingEscFirmwareOntoEscWaitingForSendingHexFileToArduino = false;
+                        
+                        flashingEscFirmwareWaitingForVerificationReponseFromArduinoThatPackageWasRecieved = false;
+                        
+                        
+                        
+                        textToSendArduino = "Ready for Hex?\n";
+                        
+                        
+                        sendTextMessageToArduino = true;
+                        
+                        askingArduinoIfHeIsReadyForHexWaitingForSendingTextMessageToArduino = true;                                         
+                    }                                           
                 }
             }
         
@@ -1278,6 +1493,7 @@ int main()
                 cout << "attempting to check on the received buffer again...\n";
                 
                 Sleep(1000);
+                
                 
                 
                 checkHowManyBytesArduinoHasWaitingInComPort = true;
@@ -1301,7 +1517,12 @@ int main()
             
             if (readingArduinoResponseSuccessful == true)
             {
+                cout << "reading in arduino response was successful\n";
+                
                 receivedArduinoResponsePosition = receivedArduinoResponsePosition + numberOfBytesActuallyReceivedFromArduino;
+                
+                cout << "updated arduino response position: " << receivedArduinoResponsePosition << endl;
+                
                 
                 receivedArduinoResponse[receivedArduinoResponsePosition] = '\0';
             
@@ -1343,9 +1564,6 @@ int main()
             
             if (arduinoResponseContainsNewline == true)
             {
-                cout << "Complete Arduino message received: " << receivedArduinoResponse << endl;
-                
-                
                 grabArduinoMessageFromResponseUpToNewlineCharacter = true;
                 
                 readingArduinoPacketReceivedResponseWaitingForGrabbingArduinoMessageUpToNewlineCharacter = true;
@@ -1353,7 +1571,8 @@ int main()
             
             if (arduinoResponseContainsNewline == false)
             {
-                cout << "Arduino message is incomplete. Waiting for more bytes.\n";
+                cout << "Arduino message is incomplete. we say this because it did not contain a newline character\n";
+                cout << "Waiting for more bytes.\n";
                 
                 checkHowManyBytesArduinoHasWaitingInComPort = true;
             
@@ -1376,7 +1595,7 @@ int main()
             
             arduinoIsReadyForNextPacketChunkOfHex = false;
             
-            if (completedArduinoMessage == "PACKET RECEIVED\n")
+            if (completedArduinoMessageString == "PACKET RECEIVED\n")
             {
                 arduinoIsReadyForNextPacketChunkOfHex = true;
                 
@@ -1410,18 +1629,81 @@ int main()
             
             if (arduinoIsReadyForNextPacketChunkOfHex == false)
             {
-                cout << "grabbing next arduino response in effort to still get a packet received response verification\n";
-                cout << "that we are waiting for before sending its next packet chunk of hex\n";
+                if (remainingArduinoResponseLength > 0)
+                {
+                    cout << "remaining arduino response length was still greater than zero which means\n";
+                    cout << "there is more to the arduino response we received from the response buffer\n";
+                    cout << "the usb service gave us - so inspecting next line of it for a ready response\n";
+                    //system("Pause");
+                    cout << endl << endl << endl << endl << endl;
+                    
+                    seeIfArduinoResponseContainsNewline = true;
                 
-                grabVerificationResponseFromArduinoThatPacketWasReceived = true;
+                    readingArduinoPacketReceivedResponseWaitingToSeeIfArduinoResponseContainsNewline = true;
+                    
+                    flashingEscFirmwareWaitingForVerificationReponseFromArduinoThatPackageWasRecieved = true;
+                }
                 
-                flashingEscFirmwareWaitingForVerificationReponseFromArduinoThatPackageWasRecieved = true;                     
+                if (remainingArduinoResponseLength <= 0)
+                {
+                    failuresToConfirmReceiptOfHexPacketCount = failuresToConfirmReceiptOfHexPacketCount + 1; 
+                    
+                    if (failuresToConfirmReceiptOfHexPacketCount < 10)
+                    {
+                        cout << "because remaining arduino response length is still 0 - IE we've read\n";
+                        cout << "every line of arduino response and still not found the desired all caps -\n";
+                        cout << "PACKET RECEIVED - that we were seeking, proceeding to increment failures\n";
+                        cout << "to confirm packet received by 1 and try again to find a packet received\n";
+                        cout << "confirmation\n";
+                        
+                        cout << "failuresToConfirmReceiptOfHexPacketCount: " << failuresToConfirmReceiptOfHexPacketCount << endl;
+                        
+                        
+                        Sleep (500);  
+                        
+                        grabVerificationResponseFromArduinoThatPacketWasReceived = true;
+                
+                        flashingEscFirmwareWaitingForVerificationReponseFromArduinoThatPackageWasRecieved = true;                                         
+                    }
+                    
+                    if (failuresToConfirmReceiptOfHexPacketCount >= 10)
+                    {
+                        failuresToConfirmReceiptOfHexPacketCount = 0;
+                        
+                        
+                        cout << "we have failed to grab confirmation from arduino that he received our hex packet\n";
+                        cout << "ten times - just falling back to trying to start over with ready for hex routine\n";
+                        cout << "again at this point...\n";
+                        
+                        
+                        Sleep (500); 
+                        
+                        
+                        hexFile.close();
+                        
+                        textToSendArduino = "Ready for Hex?\n";
+                        
+                        
+                        flashingEscFirmwareOntoEscWaitingForSendingHexFileToArduino = false;
+                        
+                        
+                        sendTextMessageToArduino = true;
+                        
+                        askingArduinoIfHeIsReadyForHexWaitingForSendingTextMessageToArduino = true;                                         
+                    }                     
+                }                 
             }
             
             if (arduinoIsReadyForNextPacketChunkOfHex == true)
             {
+                cout << "arduino was ready for next packet chunk of hex\n";
+                
                 if (lastHexFilePacket == false)
                 {
+                    failuresToConfirmReceiptOfHexPacketCount = 0;
+                    
+                    cout << "and last packet was not yet sent\n";
+                    
                     readHexFilePacket = true;
                 
                     flashingEscFirmwareWaitingForReadingHexFilePacket = true;                       
@@ -1429,6 +1711,8 @@ int main()
                 
                 if (lastHexFilePacket == true)
                 {                   
+                    cout << "but we already sent last packet prior to now\n";
+                    
                     sendingHexFileToArduinoCompleted = true;                
                 }
             }                                                                                     
@@ -1448,6 +1732,8 @@ int main()
             sendingHexFileToArduinoCompleted = false;
             
             
+            
+            
             cout << "sending hex file completed - we can do move onto doing other stuff or just nothing if\n";
             cout << "program is only intended to flash arduion's hex and be done\n";
             
@@ -1461,7 +1747,10 @@ int main()
         
         
         
-        
+        if (GetAsyncKeyState(VK_CONTROL) && GetAsyncKeyState(VK_SPACE))
+        {
+            system("Pause");                          
+        }
         
         
                    
